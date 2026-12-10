@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Expense Tracker | Naveena Muli</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: "DM Sans", "Segoe UI", Arial, sans-serif; background: #f6f3ec; color: #26302a; padding: 30px 16px 50px; }
+        .app { max-width: 760px; margin: 0 auto; }
+        .back { display: inline-block; margin-bottom: 14px; color: #2f5d46; font-weight: 700; text-decoration: none; }
+        h1 { color: #1f3d2e; margin-bottom: 4px; }
+        .sub { color: #5b665e; margin-bottom: 20px; }
+        .box { background: #fffdf8; border: 1px solid #e3dfd2; border-radius: 18px; padding: 22px; margin-bottom: 18px; box-shadow: 0 6px 20px rgba(31, 61, 46, 0.07); }
+        .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+        .stat { border-radius: 14px; padding: 14px 16px; background: #eaf0e4; }
+        .stat span { display: block; font-size: 0.8rem; color: #5b665e; text-transform: uppercase; letter-spacing: 1px; }
+        .stat strong { font-size: 1.25rem; color: #1f3d2e; }
+        .stat.bad strong { color: #b4412a; }
+        form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        form .full { grid-column: 1 / -1; }
+        input, select { width: 100%; padding: 11px 12px; border: 1px solid #d6d1c2; border-radius: 10px; font: inherit; background: #fff; }
+        button { cursor: pointer; border: 0; border-radius: 10px; font: inherit; font-weight: 700; }
+        .add { background: #1f3d2e; color: #fff; padding: 12px; }
+        .add:hover { background: #c8643b; }
+        .error { color: #b4412a; min-height: 1.2em; font-size: 0.9rem; grid-column: 1 / -1; }
+        .tabs { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+        .tab { background: #fff; border: 1px solid #d6d1c2; color: #2f5d46; padding: 7px 16px; border-radius: 999px; }
+        .tab.active { background: #1f3d2e; color: #fff; border-color: #1f3d2e; }
+        ul { list-style: none; }
+        li { display: flex; align-items: center; gap: 12px; padding: 12px 2px; border-bottom: 1px solid #ece8dc; }
+        li .info { flex: 1; word-break: break-word; }
+        li small { color: #5b665e; }
+        .amt { font-weight: 700; }
+        .amt.in { color: #2f7a4d; }
+        .amt.out { color: #b4412a; }
+        .del { background: none; color: #b4412a; padding: 6px 8px; }
+        .del:hover { background: #fbe9e4; }
+        .empty { text-align: center; color: #5b665e; padding: 14px 0; }
+        .bars div { margin-bottom: 10px; }
+        .bars .row { display: flex; justify-content: space-between; font-size: 0.9rem; }
+        .bar { height: 9px; background: #ece8dc; border-radius: 6px; overflow: hidden; margin-top: 4px; }
+        .bar i { display: block; height: 100%; background: #c8643b; border-radius: 6px; }
+        .clear { background: none; color: #5b665e; margin-top: 10px; text-decoration: underline; }
+        h2 { font-size: 1.1rem; color: #1f3d2e; margin-bottom: 12px; }
+        @media (max-width: 560px) { .summary { grid-template-columns: 1fr; } form { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+<div class="app">
+    <p><a class="back" href="index.html#projects">&larr; Back to Portfolio</a></p>
+    <h1>Expense Tracker</h1>
+    <p class="sub">Record your income and expenses and see where your money goes.</p>
+
+    <div class="box summary">
+        <div class="stat"><span>Balance</span><strong id="balance">₹0.00</strong></div>
+        <div class="stat"><span>Income</span><strong id="income">₹0.00</strong></div>
+        <div class="stat"><span>Expenses</span><strong id="expense">₹0.00</strong></div>
+    </div>
+
+    <div class="box">
+        <h2>Add a transaction</h2>
+        <form id="form">
+            <input class="full" type="text" id="desc" placeholder="Description (e.g. Canteen lunch)" maxlength="60">
+            <input type="number" id="amount" placeholder="Amount in ₹" min="0.01" step="0.01">
+            <select id="type"><option value="expense">Expense</option><option value="income">Income</option></select>
+            <select id="category" class="full">
+                <option>Food</option><option>Travel</option><option>Shopping</option>
+                <option>Bills</option><option>Study</option><option>Pocket Money</option><option>Other</option>
+            </select>
+            <p class="error" id="error"></p>
+            <button class="add full" type="submit">Add transaction</button>
+        </form>
+    </div>
+
+    <div class="box">
+        <h2>Transactions</h2>
+        <div class="tabs" id="tabs">
+            <button class="tab active" data-f="all">All</button>
+            <button class="tab" data-f="income">Income</button>
+            <button class="tab" data-f="expense">Expenses</button>
+        </div>
+        <ul id="list"></ul>
+        <p class="empty" id="empty">No transactions yet. Add your first one above.</p>
+        <button class="clear" id="clearAll">Clear all transactions</button>
+    </div>
+
+    <div class="box">
+        <h2>Spending by category</h2>
+        <div class="bars" id="bars"></div>
+    </div>
+</div>
+
+<script>
+    // Each transaction is an object: { id, desc, amount, type, category, date }
+    var KEY = "naveena-expense-tracker";
+    var items = [];
+    var filter = "all";
+
+    // Load saved data from the browser (localStorage)
+    try { items = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { items = []; }
+    function save() { try { localStorage.setItem(KEY, JSON.stringify(items)); } catch (e) {} }
+
+    function money(n) {
+        return "₹" + n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    function $(id) { return document.getElementById(id); }
+
+    function render() {
+        // totals
+        var income = 0, expense = 0;
+        items.forEach(function (t) { if (t.type === "income") income += t.amount; else expense += t.amount; });
+        $("income").textContent = money(income);
+        $("expense").textContent = money(expense);
+        $("balance").textContent = money(income - expense);
+        $("balance").parentNode.className = "stat" + (income - expense < 0 ? " bad" : "");
+
+        // list (newest first, filtered)
+        var list = $("list");
+        list.innerHTML = "";
+        var shown = items.filter(function (t) { return filter === "all" || t.type === filter; }).slice().reverse();
+        shown.forEach(function (t) {
+            var li = document.createElement("li");
+            var info = document.createElement("div");
+            info.className = "info";
+            var name = document.createElement("div");
+            name.textContent = t.desc;
+            var meta = document.createElement("small");
+            meta.textContent = t.category + " · " + t.date;
+            info.appendChild(name); info.appendChild(meta);
+            var amt = document.createElement("span");
+            amt.className = "amt " + (t.type === "income" ? "in" : "out");
+            amt.textContent = (t.type === "income" ? "+" : "-") + money(t.amount);
+            var del = document.createElement("button");
+            del.className = "del"; del.textContent = "Delete";
+            del.addEventListener("click", function () {
+                items = items.filter(function (x) { return x.id !== t.id; });
+                save(); render();
+            });
+            li.appendChild(info); li.appendChild(amt); li.appendChild(del);
+            list.appendChild(li);
+        });
+        $("empty").hidden = shown.length > 0;
+        $("clearAll").hidden = items.length === 0;
+
+        // spending by category
+        var totals = {}, max = 0;
+        items.forEach(function (t) {
+            if (t.type === "expense") { totals[t.category] = (totals[t.category] || 0) + t.amount; }
+        });
+        Object.keys(totals).forEach(function (c) { if (totals[c] > max) max = totals[c]; });
+        var bars = $("bars");
+        bars.innerHTML = "";
+        if (max === 0) { bars.innerHTML = '<p class="empty">No expenses to show yet.</p>'; }
+        Object.keys(totals).sort(function (a, b) { return totals[b] - totals[a]; }).forEach(function (c) {
+            var row = document.createElement("div");
+            row.innerHTML = '<div class="row"><span></span><strong></strong></div><div class="bar"><i></i></div>';
+            row.querySelector("span").textContent = c;
+            row.querySelector("strong").textContent = money(totals[c]);
+            row.querySelector("i").style.width = (totals[c] / max * 100) + "%";
+            bars.appendChild(row);
+        });
+    }
+
+    $("form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var desc = $("desc").value.trim();
+        var amount = parseFloat($("amount").value);
+        if (desc === "") { $("error").textContent = "Please enter a description."; return; }
+        if (isNaN(amount) || amount <= 0) { $("error").textContent = "Please enter an amount greater than 0."; return; }
+        $("error").textContent = "";
+        items.push({
+            id: Date.now(), desc: desc, amount: amount, type: $("type").value,
+            category: $("category").value, date: new Date().toLocaleDateString("en-IN")
+        });
+        save();
+        $("desc").value = ""; $("amount").value = "";
+        render();
+    });
+
+    $("tabs").addEventListener("click", function (e) {
+        if (!e.target.dataset.f) return;
+        filter = e.target.dataset.f;
+        document.querySelectorAll(".tab").forEach(function (b) { b.classList.toggle("active", b === e.target); });
+        render();
+    });
+
+    $("clearAll").addEventListener("click", function () {
+        if (confirm("Delete all transactions?")) { items = []; save(); render(); }
+    });
+
+    render();
+</script>
+</body>
+</html>
